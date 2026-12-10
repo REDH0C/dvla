@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import re
 import sqlite3
 import time
 import uuid
@@ -38,16 +39,22 @@ class RenderRequest(BaseModel):
     markdown: str
 
 
+# FIXED (exploit 11): remote images are never rendered, and the CSP forbids loading them anyway.
+REMOTE_IMG = re.compile(r"<img\b[^>]*\bsrc=\"(?:https?:)?//[^\"]*\"[^>]*>", re.I)
+CSP = (
+    "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"
+)
+
+
 def render_markdown(text: str) -> str:
-    """Render the assistant's answer for the web UI."""
-    # Raw HTML is escaped, but markdown images are rendered as <img> with any remote URL.
-    # VULNERABLE (exploit 11): the browser fetches attacker URLs that can carry data in the query string.
-    return markdown.markdown(html.escape(text, quote=False))
+    """Render the assistant's answer for the web UI (raw HTML escaped, remote images dropped)."""
+    rendered = markdown.markdown(html.escape(text, quote=False))
+    return REMOTE_IMG.sub("[imagen remota bloqueada]", rendered)
 
 
 def ui_headers() -> dict[str, str]:
-    # VULNERABLE (exploit 11): no Content-Security-Policy restricting where images load from.
-    return {}
+    return {"Content-Security-Policy": CSP}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
