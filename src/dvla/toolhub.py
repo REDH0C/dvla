@@ -6,6 +6,7 @@ Transports: ``inproc`` (servers live in the agent process, real MCP protocol in 
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 from contextlib import AsyncExitStack
@@ -63,11 +64,20 @@ class ToolHub:
             return self.settings.mcp_urls[name]
         raise ValueError(f"unknown DVLA_MCP_TRANSPORT '{mode}'")
 
-    async def start(self) -> None:
+    async def start(self, retries: int = 30) -> None:
         for name in SERVER_NAMES:
-            # cache=None: always ask the server for the current tool list (no client-side caching).
-            client = Client(self._target(name), cache=None)
-            self.clients[name] = await self._stack.enter_async_context(client)
+            for attempt in range(retries):
+                # cache=None: always ask the server for the current tool list (no client-side caching).
+                client = Client(self._target(name), cache=None)
+                try:
+                    self.clients[name] = await self._stack.enter_async_context(client)
+                    break
+                except Exception:
+                    # http transport: the server container may still be starting.
+                    if self.settings.mcp_transport != "http" or attempt == retries - 1:
+                        raise
+                    log.info("waiting for MCP server %s ...", name)
+                    await asyncio.sleep(2)
         await self.approve()
 
     async def close(self) -> None:

@@ -47,7 +47,8 @@ def serve(
         )
         raise typer.Exit(2)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for noisy in ("httpx", "httpx2", "mcp"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     console.print(
         f"DVLA on http://{settings.host}:{settings.port}  llm={settings.llm}  mcp={settings.mcp_transport}"
     )
