@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      # Unit tests + the 12 exploits against the deterministic mock LLM (no GPU needed).
+      - run: pytest --cov=dvla --cov-report=term-missing
+
+  fixed-branches:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - name: Create local fixed/* branches from origin
+        run: |
+          for b in $(git branch -r --list 'origin/fixed/*' | sed 's#origin/##'); do git branch --track "$b" "origin/$b" || true; done
+      - run: python scripts/check_fixed_branches.py
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      - name: Smoke test (mock LLM)
+        run: |
+          docker compose up -d --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8000/healthz
+          pip install httpx
+          PYTHONPATH=src python scripts/run_exploit.py 07 --url http://127.0.0.1:8000
+      - if: always()
+        run: docker compose logs --tail 50 && docker compose down -v
