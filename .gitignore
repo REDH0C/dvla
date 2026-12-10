@@ -1,0 +1,11 @@
+.env
+.venv/
+out/
+data/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/
+graphify-out/
