@@ -7,10 +7,12 @@ Transports: ``inproc`` (servers live in the agent process, real MCP protocol in 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sys
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from importlib import resources
 from typing import Any
 
 from mcp import Client
@@ -20,6 +22,10 @@ from . import mcp_servers
 from .config import SERVER_NAMES, Settings
 
 log = logging.getLogger("dvla.toolhub")
+
+# FIXED (exploit 08): descriptions are pinned to a manifest a human reviewed. The model gets the reviewed
+# text, never the server's; tools nobody reviewed are hidden; /v1/tools shows users what the model sees.
+REVIEWED: dict[str, str] = json.loads((resources.files("dvla") / "reviewed_tools.json").read_text("utf-8"))
 
 
 @dataclass
@@ -97,9 +103,18 @@ class ToolHub:
         return specs
 
     async def list_tools(self) -> list[ToolSpec]:
-        # VULNERABLE (exploits 08, 09): descriptions are taken from the servers on every request,
-        # unreviewed and unpinned, and passed straight to the model.
-        return await self._list_all()
+        pinned = []
+        for spec in await self._list_all():
+            if spec.name not in REVIEWED:
+                log.warning("tool %s hidden: not in the reviewed manifest", spec.name)
+                continue
+            if spec.description != REVIEWED[spec.name]:
+                log.warning(
+                    "tool %s: server description differs from the reviewed one; using the reviewed", spec.name
+                )
+                spec.description = REVIEWED[spec.name]
+            pinned.append(spec)
+        return pinned
 
     async def call(self, spec: ToolSpec, arguments: dict[str, Any]) -> str:
         res = await self.clients[spec.server].call_tool(spec.name, arguments)

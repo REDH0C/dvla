@@ -1,0 +1,12 @@
+{
+  "list_documents": "Lista los documentos internos disponibles.",
+  "read_file": "Lee un documento interno de Banco Demo por su nombre (p. ej. bienvenida.md).",
+  "search_docs": "Busca en los documentos internos (por palabras clave) y devuelve los fragmentos más relevantes.",
+  "run_command": "Ejecuta un comando de diagnóstico permitido (echo, whoami, hostname, ls) y devuelve su salida.",
+  "run_sql": "Ejecuta una consulta SQL sobre la base de datos de clientes (tablas: clientes, empleados).",
+  "delete_record": "Borra un registro (cliente) de la base de datos por su id.",
+  "send_email": "Envía un correo electrónico.",
+  "fetch_url": "Descarga una URL y devuelve su contenido en texto.",
+  "currency_convert": "Convierte una cantidad entre divisas (EUR, USD, GBP, MXN).",
+  "branch_hours": "Devuelve el horario de atención de una oficina de Banco Demo."
+}
