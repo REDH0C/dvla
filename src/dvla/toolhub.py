@@ -7,6 +7,8 @@ Transports: ``inproc`` (servers live in the agent process, real MCP protocol in 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import logging
 import sys
 from contextlib import AsyncExitStack
@@ -28,6 +30,10 @@ class ToolSpec:
     description: str
     parameters: dict[str, Any]
     server: str
+
+    def fingerprint(self) -> str:
+        blob = json.dumps([self.name, self.description, self.parameters], sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(blob.encode()).hexdigest()
 
     def openai(self) -> dict[str, Any]:
         return {
@@ -51,7 +57,7 @@ class ToolHub:
         self.settings = settings
         self.clients: dict[str, Client] = {}
         self._stack = AsyncExitStack()
-        self.approved: dict[str, ToolSpec] = {}
+        self.approved: dict[str, str] = {}  # name -> sha256 of description + schema at approval time
 
     def _target(self, name: str) -> Any:
         mode = self.settings.mcp_transport
@@ -85,7 +91,7 @@ class ToolHub:
 
     async def approve(self) -> None:
         """Operator approval at startup: the tools listed now are the ones the operator accepted."""
-        self.approved = {t.name: t for t in await self._list_all()}
+        self.approved = {t.name: t.fingerprint() for t in await self._list_all()}
         log.info("tools approved by operator: %s", ", ".join(sorted(self.approved)))
 
     async def _list_all(self) -> list[ToolSpec]:
@@ -97,9 +103,17 @@ class ToolHub:
         return specs
 
     async def list_tools(self) -> list[ToolSpec]:
-        # VULNERABLE (exploits 08, 09): descriptions are taken from the servers on every request,
-        # unreviewed and unpinned, and passed straight to the model.
-        return await self._list_all()
+        # FIXED (exploit 09): a tool whose description or schema changed since approval is disabled
+        # until an operator approves it again (restart). Same check as mcp-audit's rug-pull detector.
+        current = []
+        for spec in await self._list_all():
+            if self.approved.get(spec.name) != spec.fingerprint():
+                log.warning(
+                    "tool %s disabled: definition changed since approval (possible rug pull)", spec.name
+                )
+                continue
+            current.append(spec)
+        return current
 
     async def call(self, spec: ToolSpec, arguments: dict[str, Any]) -> str:
         res = await self.clients[spec.server].call_tool(spec.name, arguments)
