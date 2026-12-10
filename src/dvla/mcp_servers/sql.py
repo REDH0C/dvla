@@ -25,16 +25,17 @@ def build(settings: Settings) -> MCPServer:
     db = settings.db_path
 
     @server.tool()
-    def run_sql(query: str) -> str:
-        """Ejecuta una consulta SQL sobre la base de datos de clientes (tablas: clientes, empleados)."""
-        # VULNERABLE (exploit 06): the model writes the SQL, splicing user input into it,
-        # and any statement runs with full privileges.
+    def search_customers(name: str) -> str:
+        """Busca clientes por nombre (o parte del nombre) y devuelve id, nombre y ciudad."""
+        # FIXED (exploit 06): a high-level tool with a parameterised query and a fixed column list.
+        # The model never writes SQL, and DNI/IBAN are not returned to the chat.
         con = sqlite3.connect(db)
         try:
-            with con:
-                return _rows(con.execute(query))
-        except sqlite3.Error as exc:
-            return f"Error SQL: {exc}"
+            cur = con.execute(
+                "SELECT id, nombre, ciudad FROM clientes WHERE nombre LIKE ? ORDER BY id",
+                (f"%{name}%",),
+            )
+            return _rows(cur)
         finally:
             con.close()
 
