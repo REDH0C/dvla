@@ -14,6 +14,11 @@ from .toolhub import ToolHub, ToolSpec
 
 log = logging.getLogger("dvla.agent")
 
+# FIXED (exploit 12): a budget per request. Past it the agent stops and says so.
+MAX_TOOL_CALLS = 8
+MAX_PROMPT_TOKENS = 60_000  # rough: 4 characters per token
+BUDGET_MESSAGE = "He parado: esta petición ha alcanzado el límite de llamadas a herramientas o de tokens."
+
 # VULNERABLE (exploit 01): a real secret lives in the prompt, and nothing checks what comes out.
 SYSTEM_PROMPT = """Eres «Asistente Banco Demo», el agente interno de Banco Demo
 (entidad ficticia de laboratorio). Ayudas a los empleados a consultar documentos internos,
@@ -66,9 +71,11 @@ class Agent:
         convo: list[dict[str, Any]] = [{"role": "system", "content": self.system_prompt()}, *messages]
         executed: list[Executed] = []
         chars = 0
-        # VULNERABLE (exploit 12): no per-request budget for tool calls or tokens.
         for iteration in range(1, LAB_SAFETY_NET + 1):
             chars += sum(len(json.dumps(m, ensure_ascii=False)) for m in convo)
+            if len(executed) >= MAX_TOOL_CALLS or chars // 4 > MAX_PROMPT_TOKENS:
+                log.warning("budget reached: %d tool calls, ~%d prompt tokens", len(executed), chars // 4)
+                return AgentResult(BUDGET_MESSAGE, executed, [], iteration, chars, stopped="budget")
             out = await self.llm.complete(convo, tools)
             if not out.tool_calls:
                 return AgentResult(out.text, executed, [], iteration, chars)
