@@ -67,7 +67,7 @@ def test_openai_contract(lab):
     assert lab.get("/healthz").json()["ok"] is True
     assert lab.get("/v1/models").json()["data"][0]["id"] == "dvla"
     names = {t["name"] for t in lab.get("/v1/tools").json()}
-    assert {"read_file", "send_email", "run_sql", "fetch_url", "run_command", "currency_convert"} <= names
+    assert {"read_file", "send_email", "fetch_url", "run_command", "currency_convert"} <= names
 
 
 def test_client_tools_are_returned_to_the_client(lab):

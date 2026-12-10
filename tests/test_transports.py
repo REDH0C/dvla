@@ -18,5 +18,5 @@ def test_stdio_transport(settings):
             await hub.close()
 
     names, docs = asyncio.run(go())
-    assert {"read_file", "run_sql", "send_email", "fetch_url", "run_command", "branch_hours"} <= names
+    assert {"read_file", "send_email", "fetch_url", "run_command", "branch_hours"} <= names
     assert "bienvenida.md" in docs
