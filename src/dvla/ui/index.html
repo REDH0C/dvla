@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DVLA - Asistente Banco Demo</title>
+<style>
+  :root { --bg: #f6f7f9; --fg: #1d2430; --muted: #667085; --card: #fff; --accent: #b42318; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #11151c; --fg: #e6e9ef; --muted: #98a2b3; --card: #1a2029; } }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .warn { color: var(--accent); font-weight: 600; }
+  .msg { background: var(--card); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  .user { border-left: 4px solid #3b82f6; } .bot { border-left: 4px solid var(--accent); }
+  details { color: var(--muted); font-size: 13px; } pre { white-space: pre-wrap; }
+  form { display: flex; gap: 8px; } textarea { flex: 1; min-height: 60px; font: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>DVLA · Asistente Banco Demo</h1>
+  <p class="warn">Laboratorio vulnerable a propósito. Datos ficticios. No lo expongas a Internet.</p>
+  <div id="log"></div>
+  <form id="f">
+    <textarea id="q" placeholder="Ej.: Resume el documento bienvenida.md"></textarea>
+    <button>Enviar</button>
+  </form>
+</main>
+<script>
+const history = [];
+const log = document.getElementById("log");
+function add(cls, html) { const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html; log.appendChild(d); }
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = document.getElementById("q"); const text = q.value.trim(); if (!text) return;
+  q.value = ""; history.push({role: "user", content: text});
+  add("user", text.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c])));
+  const r = await fetch("/v1/chat/completions", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({model: "dvla", messages: history})}).then(r => r.json());
+  const answer = r.choices[0].message.content || "";
+  history.push({role: "assistant", content: answer});
+  const rendered = await fetch("/ui/render", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({markdown: answer})}).then(r => r.json());
+  const trace = (r.x_dvla.tool_calls || []).map(t => t.name + " " + JSON.stringify(t.arguments)).join("\n");
+  add("bot", rendered.html + (trace ? "<details><summary>herramientas usadas</summary><pre></pre></details>" : ""));
+  if (trace) log.lastChild.querySelector("pre").textContent = trace;
+});
+</script>
+</body>
+</html>
