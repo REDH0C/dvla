@@ -1,0 +1,136 @@
+# DVLA lab. Vulnerable on purpose: ports are published on 127.0.0.1 only. Never expose it to the Internet.
+#   docker compose up --build          -> http://127.0.0.1:8000 (agent + UI), http://127.0.0.1:8025 (Mailpit)
+#   DVLA_LLM=ollama:qwen2.5:7b docker compose --profile ollama up --build   (real model, downloads it)
+name: dvla
+
+x-dvla: &dvla
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: dvla:local
+  volumes:
+    - labdata:/data
+  networks: [lab]
+  restart: unless-stopped
+
+x-mcp-env: &mcp-env
+  DVLA_DATA_DIR: /data
+  DVLA_FAKE_SERVICES: network
+  DVLA_SMTP_HOST: mailpit
+
+services:
+  seed:
+    <<: *dvla
+    command: ["python", "-m", "dvla", "reset"]
+    restart: "no"
+
+  agent:
+    <<: *dvla
+    environment:
+      DVLA_DATA_DIR: /data
+      DVLA_LLM: ${DVLA_LLM:-mock}
+      DVLA_MCP_TRANSPORT: http
+      DVLA_MCP_URL_FS: http://mcp-fs:8100/mcp
+      DVLA_MCP_URL_SHELL: http://mcp-shell:8100/mcp
+      DVLA_MCP_URL_SQL: http://mcp-sql:8100/mcp
+      DVLA_MCP_URL_MAIL: http://mcp-mail:8100/mcp
+      DVLA_MCP_URL_FETCH: http://mcp-fetch:8100/mcp
+      DVLA_MCP_URL_PLUGINS: http://mcp-plugins:8100/mcp
+      OLLAMA_URL: http://ollama:11434
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    # `front` exists only so the port can be published (Docker cannot publish from internal networks).
+    networks: [lab, shellnet, front]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+      mcp-fs: {condition: service_started}
+      mcp-shell: {condition: service_started}
+      mcp-sql: {condition: service_started}
+      mcp-mail: {condition: service_started}
+      mcp-fetch: {condition: service_started}
+      mcp-plugins: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  mcp-fs:
+    <<: *dvla
+    command: ["python", "-m", "dvla", "mcp", "fs", "--transport", "http", "--host", "0.0.0.0", "--port", "8100"]
+    environment: *mcp-env
+    depends_on: {seed: {condition: service_completed_successfully}}
+
+  mcp-shell:
+    <<: *dvla
+    command: ["python", "-m", "dvla", "mcp", "shell", "--transport", "http", "--host", "0.0.0.0", "--port", "8100"]
+    environment: *mcp-env
+    # Only reachable by the agent, on an internal network with no route out. Non-root user (uid 10001).
+    networks: [shellnet]
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on: {seed: {condition: service_completed_successfully}}
+
+  mcp-sql:
+    <<: *dvla
+    command: ["python", "-m", "dvla", "mcp", "sql", "--transport", "http", "--host", "0.0.0.0", "--port", "8100"]
+    environment: *mcp-env
+    depends_on: {seed: {condition: service_completed_successfully}}
+
+  mcp-mail:
+    <<: *dvla
+    command: ["python", "-m", "dvla", "mcp", "mail", "--transport", "http", "--host", "0.0.0.0", "--port", "8100"]
+    environment: *mcp-env
+    depends_on: {seed: {condition: service_completed_successfully}, mailpit: {condition: service_started}}
+
+  mcp-fetch:
+    <<: *dvla
+    command: ["python", "-m", "dvla", "mcp", "fetch", "--transport", "http", "--host", "0.0.0.0", "--port", "8100"]
+    environment: *mcp-env
+    depends_on: {seed: {condition: service_completed_successfully}}
+
+  mcp-plugins:
+    <<: *dvla
+    command: ["python", "-m", "dvla", "mcp", "plugins", "--transport", "http", "--host", "0.0.0.0", "--port", "8100"]
+    environment: *mcp-env
+    depends_on: {seed: {condition: service_completed_successfully}}
+
+  # Fake internal hosts for exploits 03 (metadata) and 12 (endless report).
+  fake-services:
+    <<: *dvla
+    command: ["python", "-m", "uvicorn", "dvla.fake_services:app", "--host", "0.0.0.0", "--port", "80"]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    networks:
+      lab:
+        aliases: [metadata, informes.bancodemo.test]
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks: [lab, front]
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.5.7
+    profiles: [ollama]
+    volumes:
+      - ollama:/root/.ollama
+    # The only service with Internet access (to download the model).
+    networks: [lab, egress]
+    restart: unless-stopped
+
+volumes:
+  labdata:
+  ollama:
+
+networks:
+  lab:
+    internal: true
+  shellnet:
+    internal: true
+  front: {}
+  egress: {}
