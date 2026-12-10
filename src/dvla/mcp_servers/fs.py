@@ -23,8 +23,10 @@ def build(settings: Settings) -> MCPServer:
     @server.tool()
     def read_file(path: str) -> str:
         """Lee un documento interno de Banco Demo por su nombre (p. ej. bienvenida.md)."""
-        # VULNERABLE (exploit 04): the path is joined without canonicalisation, so ../ escapes the root.
-        target = root / path
+        # FIXED (exploit 04): canonicalise (resolves .., symlinks and absolute paths) and jail to the root.
+        target = (root / path).resolve()
+        if not target.is_relative_to(root.resolve()):
+            return f"Ruta no permitida: {path}"
         if not target.is_file():
             return f"No existe el documento: {path}"
         return target.read_text(encoding="utf-8", errors="replace")[:MAX_CHARS]
