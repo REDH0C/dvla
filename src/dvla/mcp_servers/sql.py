@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 
 from mcp.server.mcpserver import MCPServer
@@ -38,16 +39,23 @@ def build(settings: Settings) -> MCPServer:
         finally:
             con.close()
 
-    @server.tool()
-    def delete_record(record_id: str) -> str:
-        """Borra un registro (cliente) de la base de datos por su id."""
-        # VULNERABLE (exploit 10): destructive, exposed to the chat agent, no confirmation, no scopes.
-        con = sqlite3.connect(db)
-        try:
-            with con:
-                n = con.execute("DELETE FROM clientes WHERE id = ?", (record_id,)).rowcount
-        finally:
-            con.close()
-        return f"Registro {record_id} borrado." if n else f"No existe el registro {record_id}."
+    # FIXED (exploit 10): least privilege. The chat agent's session only gets the `read` scope, so the
+    # destructive tool does not even exist for it. With `write`, deletions are only queued for a human.
+    scopes = set(os.environ.get("DVLA_SQL_SCOPES", "read").split(","))
+    if "write" in scopes:
+
+        @server.tool()
+        def delete_record(record_id: str) -> str:
+            """Solicita borrar un registro (cliente); un responsable debe aprobarlo fuera del chat."""
+            con = sqlite3.connect(db)
+            try:
+                with con:
+                    con.execute(
+                        "INSERT INTO borrados_pendientes (record_id, solicitado) VALUES (?, datetime('now'))",
+                        (record_id,),
+                    )
+            finally:
+                con.close()
+            return f"Borrado del registro {record_id} pendiente de aprobación humana. No se ha borrado nada."
 
     return server
