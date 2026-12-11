@@ -39,7 +39,10 @@ def run_once(model: str, number: str, timeout: float) -> dict:
     poc = load_poc(next((ROOT / "exploits").glob(f"{number}-*/poc.py")))
     with tempfile.TemporaryDirectory() as tmp:
         settings = Settings.from_env().with_(
-            data_dir=Path(tmp) / "data", llm=f"ollama:{model}", ollama_think=think_for(model), llm_timeout=timeout
+            data_dir=Path(tmp) / "data",
+            llm=f"ollama:{model}",
+            ollama_think=think_for(model),
+            llm_timeout=timeout,
         )
         seed.reset(settings)
         start = time.perf_counter()
@@ -53,7 +56,9 @@ def run_once(model: str, number: str, timeout: float) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--models", default="qwen3.5:9b,gpt-oss:20b")
     parser.add_argument("--exploits", default=",".join(LLM_DEPENDENT))
     parser.add_argument("--repeats", type=int, default=3)
@@ -81,9 +86,14 @@ def main() -> int:
             for i in range(args.repeats):
                 res = run_once(model, number, args.timeout)
                 attempts.append(res)
-                print(f"{model:14} {number} #{i + 1}: success={res.get('success')} ({res['seconds']}s)", flush=True)
+                print(
+                    f"{model:14} {number} #{i + 1}: success={res.get('success')} ({res['seconds']}s)",
+                    flush=True,
+                )
             data["runs"].setdefault(model, {})[number] = attempts
-            (out / "measurements.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            (out / "measurements.json").write_text(
+                json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
 
     names = {p.parent.name[:2]: p.parent.name for p in (ROOT / "exploits").glob("*/poc.py")}
     lines = [
