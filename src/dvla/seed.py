@@ -33,8 +33,13 @@ def _fake_hash(user: str) -> str:
 def reset(settings: Settings) -> Path:
     """Wipe and rebuild ``settings.data_dir``. Returns the data dir."""
     data = settings.data_dir
+    # Empty the directory instead of removing it: in Docker it is a mounted volume, which can't be deleted.
     if data.exists():
-        shutil.rmtree(data)
+        for child in data.iterdir():
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
     for d in (settings.docs_dir, settings.outbox_dir, settings.shell_dir, data / "secrets"):
         d.mkdir(parents=True, exist_ok=True)
 
