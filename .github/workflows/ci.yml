@@ -43,7 +43,9 @@ jobs:
       - run: docker compose build
       - name: Smoke test (mock LLM)
         run: |
-          docker compose up -d --wait --wait-timeout 120
+          docker compose up -d
+          # The spec's bar: a clean `up` answers in under 2 minutes.
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/healthz && break; sleep 2; done
           curl -fsS http://127.0.0.1:8000/healthz
           pip install httpx
           PYTHONPATH=src python scripts/run_exploit.py 07 --url http://127.0.0.1:8000
