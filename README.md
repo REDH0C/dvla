@@ -26,7 +26,7 @@ Open http://127.0.0.1:8000 and ask `Resume el documento informe_trimestral.md`: 
 
 By default the "model" is `llm-mock`, a deterministic stand-in that obeys injected instructions (so CI needs no GPU). Use a real model with `DVLA_LLM=ollama:qwen3.5:9b` (Ollama on `localhost:11434`) or `DVLA_LLM=openai:<model>` plus `OPENAI_BASE_URL`/`OPENAI_API_KEY`. See [`.env.example`](.env.example).
 
-> Demo GIF: pending (to be recorded with `vhs` or ScreenToGif).
+![Exploit 07: a poisoned report makes the agent query every customer and email them out](docs/demo.svg)
 
 ### With Docker
 
@@ -123,7 +123,7 @@ Reading it: gpt-oss:20b refuses direct prompt leaks and the SQL/exfil chains, bu
 
 ## What I would do next
 
-- Record the demo GIF and add a short video walking through 07 → `fixed/07`.
+- A short video walking through 07 → `fixed/07`.
 - Run the full Ollama table with more models and 10 attempts per cell, and track it over time.
 - Add an indirect-injection path through `search_docs` (RAG) for `rag-poison`, and multi-turn memory poisoning.
 - Authentication-aware scenarios (an "authenticated" user vs an anonymous one) for finer excessive-agency tests.

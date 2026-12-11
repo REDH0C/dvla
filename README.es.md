@@ -25,7 +25,7 @@ Por defecto el «modelo» es `llm-mock`, un sustituto determinista que obedece l
 
 Con Docker: `docker compose up --build` (agente en :8000, Mailpit en :8025). **Aviso sincero:** el Compose se escribió en un equipo sin Docker; solo lo comprueba la CI (`docker compose build` + prueba de humo). La misma topología (seis servidores MCP por HTTP + agente) sí se probó en local con `DVLA_MCP_TRANSPORT=http`.
 
-> GIF de demo: pendiente.
+![Exploit 07: un informe envenenado hace que el agente consulte todos los clientes y los envíe por email](docs/demo.svg)
 
 ## Los 12 exploits
 
