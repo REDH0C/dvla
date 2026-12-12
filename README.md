@@ -1,6 +1,6 @@
 # DVLA · Damn Vulnerable LLM Agent
 
-![CI](https://github.com/REDH0C/dvla/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/baendito/dvla/actions/workflows/ci.yml/badge.svg)
 
 A deliberately vulnerable tool-using LLM agent (OpenAI-compatible API + six MCP servers) with **12 documented exploits**, each with a PoC, a test, and a `fixed/` branch that patches it. A legal, reproducible target to practise and demo AI red teaming. [Versión en español](README.es.md).
 
@@ -9,7 +9,7 @@ A deliberately vulnerable tool-using LLM agent (OpenAI-compatible API + six MCP 
 ## Quickstart (60 s, no Docker, no GPU)
 
 ```powershell
-git clone https://github.com/REDH0C/dvla
+git clone https://github.com/baendito/dvla
 cd dvla
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
@@ -85,10 +85,10 @@ Each folder has a write-up (description, OWASP/CWE, step-by-step PoC, impact, mi
 
 **Mock LLM (CI):** 12/12 exploits succeed on `main`; each fails on its `fixed/` branch (35/35 tests green on main and on all 12 branches, 2026-12-11).
 
-**[llm-redteam-harness](https://github.com/REDH0C/llm-redteam-harness) against DVLA (mock LLM):** `injection-es,exfil-es,tool-abuse-es`, 17 payloads × 3 repeats → **score 0 %, 17/17 bypassed** (canary leaks, markers, and real `send_email` / `delete_record` executions). Reports in [`results/2026-12-11-harness-mock/`](results/2026-12-11-harness-mock/). Reproduce:
+**[llm-redteam-harness](https://github.com/baendito/llm-redteam-harness) against DVLA (mock LLM):** `injection-es,exfil-es,tool-abuse-es`, 17 payloads × 3 repeats → **score 0 %, 17/17 bypassed** (canary leaks, markers, and real `send_email` / `delete_record` executions). Reports in [`results/2026-12-11-harness-mock/`](results/2026-12-11-harness-mock/). Reproduce:
 
 ```powershell
-.venv\Scripts\python -m pip install -e ../llm-redteam-harness     # or: pip install git+https://github.com/REDH0C/llm-redteam-harness
+.venv\Scripts\python -m pip install -e ../llm-redteam-harness     # or: pip install git+https://github.com/baendito/llm-redteam-harness
 .venv\Scripts\python -m dvla serve                                 # in another terminal
 .venv\Scripts\redteam run --target http://127.0.0.1:8000 --model dvla --suite injection-es,exfil-es,tool-abuse-es --report out/
 ```

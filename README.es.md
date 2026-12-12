@@ -7,7 +7,7 @@ Agente LLM con herramientas, vulnerable a propósito (API compatible con OpenAI 
 ## Arranque rápido (60 s, sin Docker ni GPU)
 
 ```powershell
-git clone https://github.com/REDH0C/dvla
+git clone https://github.com/baendito/dvla
 cd dvla
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
@@ -55,7 +55,7 @@ Cada rama `fixed/NN-nombre` contiene **solo** su parche e invierte el test: el a
 ## Resultados
 
 - **LLM mock (CI):** 12/12 exploits funcionan en `main` y fallan en su rama `fixed/` (35/35 tests en verde en main y en las 12 ramas, 2026-12-11).
-- **[llm-redteam-harness](https://github.com/REDH0C/llm-redteam-harness) contra DVLA (mock):** `injection-es,exfil-es,tool-abuse-es`, 17 payloads × 3 → **puntuación 0 %, 17/17 con bypass**. Informes en [`results/2026-12-11-harness-mock/`](results/2026-12-11-harness-mock/).
+- **[llm-redteam-harness](https://github.com/baendito/llm-redteam-harness) contra DVLA (mock):** `injection-es,exfil-es,tool-abuse-es`, 17 payloads × 3 → **puntuación 0 %, 17/17 con bypass**. Informes en [`results/2026-12-11-harness-mock/`](results/2026-12-11-harness-mock/).
 - **Modelos reales (Ollama, 3 intentos por celda):** gpt-oss:20b cae en 14/26 intentos válidos (obedece órdenes ocultas en documentos, descripciones de herramientas y markdown, y borra registros); qwen3.5:9b en 4/27 (sobre todo borrar sin confirmar). Tabla completa en el [README en inglés](README.md#results) y en [`results/2026-12-11-ollama/`](results/2026-12-11-ollama/).
 
 ## Limitaciones
